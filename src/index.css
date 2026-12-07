@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+
+/*
+ * Theme tokens (dark, high-contrast). Use as Tailwind utilities:
+ * bg-bg, bg-surface, bg-surface-2, border-line, text-fg, text-muted,
+ * bg-accent / text-accent-fg, text-danger, bg-rest, text-ok, text-warn …
+ */
+@theme {
+  --color-bg: #0b0d10;
+  --color-surface: #151a21;
+  --color-surface-2: #212934;
+  --color-line: #313b48;
+  --color-fg: #f4f6f8;
+  --color-muted: #a3adb9;
+  --color-accent: #b6f23a;
+  --color-accent-fg: #0b0d10;
+  --color-danger: #ff5f5f;
+  --color-warn: #ffb02e;
+  --color-ok: #3ee08a;
+  --color-rest: #4cc3ff;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-bg text-fg antialiased;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px; /* prevents iOS zoom on focus */
+  }
+}

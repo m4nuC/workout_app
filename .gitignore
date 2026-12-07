@@ -1,0 +1,25 @@
+node_modules
+dist
+dist-ssr
+dev-dist
+*.local
+*.log
+.env
+.env.*
+!.env.example
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.tsbuildinfo
+
+# Vercel CLI link
+.vercel
