@@ -23,3 +23,5 @@ playwright/.cache/
 
 # Vercel CLI link
 .vercel
+.env*
+!.env.example

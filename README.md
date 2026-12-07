@@ -108,7 +108,7 @@ pull request: typecheck, unit tests, build, browser tests. On pushes to
 `main`, once those pass, it:
 
 1. applies any new file in `supabase/migrations/` to the Supabase project
-   (`supabase db push` — only migrations not yet recorded there are run);
+   (`supabase db push --remote` — only migrations not yet recorded there are run);
 2. builds the app with the Supabase keys and deploys it to Vercel.
 
 Until all the secrets below exist, the deploy part is skipped with a warning
@@ -142,13 +142,13 @@ One-time setup:
 The first deploy re-runs the migration that was pasted by hand; it is
 idempotent, so nothing changes. To record it as applied without running it:
 `npx supabase link --project-ref <ref>` then
-`npx supabase migration repair --status applied 20261206120000`.
+`npx supabase migration repair --remote --status applied 20261206120000`.
 
 Without GitHub Actions: import the repo on <https://vercel.com> (**Add New →
 Project**), add the two `VITE_SUPABASE_*` variables under **Environment
 Variables**, and deploy; [`vercel.json`](vercel.json) holds the build
 settings, the SPA rewrite and the service-worker cache headers. Migrations
-are then applied by hand with `npx supabase db push`.
+are then applied by hand with `npx supabase db push --remote`.
 
 ### Changing the database
 
@@ -159,7 +159,7 @@ workflow, before the new app version goes live, or by hand:
 ```sh
 npx supabase login                       # once
 npx supabase link --project-ref <ref>    # once
-npx supabase db push                     # applies pending migrations only
+npx supabase db push --remote            # applies pending migrations only
 ```
 
 Migrations change structure only; existing rows stay in place. Most app

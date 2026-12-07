@@ -81,7 +81,7 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
-          supabase db push
+          supabase db push --remote --yes
 
       # 2. Build with the Supabase keys baked in, then upload the prebuilt site.
       - name: Deploy to Vercel
