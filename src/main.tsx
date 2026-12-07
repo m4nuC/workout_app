@@ -4,13 +4,20 @@ import { App } from './app/App'
 import { seedIfEmpty } from '@/db/seed'
 import './index.css'
 
-import { startSync } from '@/sync'
+import { startSync, syncEnabled } from '@/sync'
+import { startAccount } from '@/sync/account'
 
-// First launch: starter exercises + the first workout (no-op afterwards).
-// Then background sync with Supabase (disabled when not configured).
-seedIfEmpty()
-  .catch((err) => console.error('Seeding failed', err))
-  .finally(() => startSync())
+// Without Supabase the app is local-only: starter data is created on first
+// launch. With Supabase, nothing is created or shown before sign-in; the
+// starter data is added to the account after its first sync (sync/account.ts).
+if (syncEnabled) {
+  startAccount()
+  startSync()
+} else {
+  seedIfEmpty()
+    .catch((err) => console.error('Seeding failed', err))
+    .finally(() => startSync())
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

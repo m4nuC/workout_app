@@ -385,18 +385,22 @@ describe('two devices', () => {
     expect(await countPending(b)).toBe(0)
   })
 
-  it('users are isolated (RLS) and switching account re-pushes local data to the new account', async () => {
+  it('users are isolated (RLS); another account signing in on the device replaces its local data', async () => {
     const a = await device()
     await exercise(a, 'Mine')
     await syncOnce(deps(a, USER), USER)
     const other = await device()
+    await exercise(other, 'Theirs')
     await syncOnce(deps(other, OTHER), OTHER)
-    expect(await other.exercises.count()).toBe(0)
+    expect((await other.exercises.toArray()).map((r) => r.name)).toEqual(['Theirs'])
 
-    // Same device signs in as OTHER: cursors reset, everything pushed to OTHER.
+    // Same device signs in as OTHER: USER's rows are removed locally, nothing
+    // of USER's is uploaded to OTHER, and OTHER's data is pulled.
+    await exercise(a, 'Unsynced, still mine')
     await syncOnce(deps(a, OTHER), OTHER)
-    expect(server.rows('exercises', OTHER).map((r) => r.name)).toEqual(['Mine'])
-    expect(server.rows('exercises', USER)).toHaveLength(1)
+    expect((await a.exercises.toArray()).map((r) => r.name)).toEqual(['Theirs'])
+    expect(server.rows('exercises', OTHER).map((r) => r.name)).toEqual(['Theirs'])
+    expect(server.rows('exercises', USER).map((r) => r.name)).toEqual(['Mine'])
   })
 })
 

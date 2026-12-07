@@ -5,11 +5,11 @@ at the gym. It covers strength, cardio, mobility, yoga and climbing, with
 weighted progressions, intervals, a planner/calendar, a hands-free player
 (countdowns, 3-2-1 beeps, wake lock) and history with personal records.
 
-- **Local-first.** All data lives in the browser (IndexedDB), so the app works
-  fully offline and with no account at all.
-- **Optional sync.** With a (free) Supabase project, data syncs between
-  devices in the background: email + password login, last write wins,
-  media files in private storage.
+- **Local-first.** Screens read and write a database in the browser
+  (IndexedDB), so the app works fully offline once you are signed in.
+- **Account and sync.** With a (free) Supabase project, the app requires an
+  email + password login and syncs your data between devices in the
+  background: last write wins, media files in private storage.
 - **Installable.** It's a PWA: add it to the iPhone home screen and it runs
   full screen and offline.
 
@@ -26,11 +26,12 @@ npm run test           # unit tests (vitest)
 npm run lint           # type check
 npm run build          # production build (+ service worker) into dist/
 npm run preview        # serve the production build
-npm run e2e            # Playwright smoke tests (starts the dev server)
+npm run e2e            # Playwright tests (own server on port 5199, Supabase off)
 ```
 
-Without Supabase env vars the app runs local-only, and **Settings** says
-"Sync off". To enable sync, follow the steps below.
+Without Supabase env vars the app runs local-only with no login, and
+**Settings** says "Sync off". To enable accounts and sync, follow the steps
+below.
 
 ## Setup (owner)
 
@@ -89,17 +90,17 @@ Restart `npm run dev`. Settings now shows a sign-in form.
 
 ### 5. Create your account
 
-Open the app → **Settings** → **Create account** with your email and a
-password. Data already on the device (including anything entered before
-signing in) is uploaded on the first sync.
+Open the app: it shows the login screen. Choose **Create account** and enter
+your email and a password.
 
 Recommended once your account exists: **Authentication → Sign In /
 Providers** → turn off **Allow new users to sign up**, so nobody else can
 create accounts on your project. (Other accounts could never see your data
 anyway; RLS keeps every user to their own rows and files.)
 
-Signing in turns on sync; it is not a lock screen. Each device keeps its own
-copy of the data and shows it without signing in.
+With Supabase configured, the app requires an account: until someone signs
+in, it shows only the login screen and stores nothing on the device. See
+[Accounts and devices](#accounts-and-devices).
 
 ### 6. Deploy (GitHub Actions → Supabase + Vercel)
 
@@ -195,8 +196,25 @@ launched (a workout in progress is never reloaded).
   other devices download images after a sync and videos when first shown.
 - Starter data uses fixed ids and an old timestamp, so a second device that
   seeded on its own merges with the account instead of duplicating it.
-- Signing out keeps all local data. Signing in to a *different* account on
-  the same device uploads this device's data into that account.
+
+### Accounts and devices
+
+- **No anonymous access.** With Supabase configured, the app shows only the
+  login screen until an account signs in. No data is created or shown before
+  that. (Without Supabase env vars, e.g. plain `npm run dev`, the app is
+  local-only and has no login.)
+- **Data belongs to the account.** Every row in Supabase carries the user id
+  and row level security limits each account to its own rows and files.
+- **Starter data** (exercise list and the first workout) is created for an
+  account after its first sync, only if the account is still empty, and is
+  uploaded as that user's data.
+- **Signed in stays signed in**, including offline: the device remembers its
+  owner, so the app opens at the gym without network.
+- **Signing out removes the data from the device** (it stays in the account
+  and is downloaded again at the next sign-in). Pending changes are uploaded
+  first; if that is not possible (offline), the app warns before deleting.
+- **Another account on the same device** never sees or inherits the previous
+  account's data: it is removed locally before the new account's is pulled.
 
 Settings also has **Export JSON** (full backup), **Export set logs (CSV)** and
 **Import JSON** (merges by id; newer changes win).

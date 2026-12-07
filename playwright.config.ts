@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const port = Number(process.env.PORT) || 5173
+// Own port, away from `npm run dev` (5173), so tests never reuse a dev server
+// that has Supabase configured through .env.local.
+const port = Number(process.env.PORT) || 5199
 const baseURL = `http://localhost:${port}`
 
 export default defineConfig({
@@ -18,10 +20,12 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   webServer: {
-    command: 'npm run dev',
+    // --bypass-lock: allowed next to a running `npm run dev` of this project.
+    command: 'npx vite --bypass-lock --strictPort',
     url: baseURL,
     reuseExistingServer: true,
-    env: { PORT: String(port) },
+    // Empty Supabase vars override .env.local: tests run the local-only app (no login).
+    env: { PORT: String(port), VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
     timeout: 60_000,
   },
 })

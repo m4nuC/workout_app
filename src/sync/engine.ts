@@ -64,21 +64,24 @@ export const mediaPath = (userId: string, mediaId: string) => `${userId}/${media
 // ---------------------------------------------------------------------------
 
 /**
- * Called before syncing as `userId`. When the device was last synced with a
- * different account, reset the cursors and mark every row dirty (without
- * touching updatedAt) so local data is merged into the new account.
+ * Called before syncing as `userId`. Data on a device belongs to one account:
+ * when the device was last synced with a different account, its rows, media
+ * files and cursors are removed, so nothing leaks into the new account and
+ * the new account's data is pulled from scratch. (Data created before any
+ * account ever synced is kept and uploaded to the first account.)
  */
 export async function prepareForUser(db: WorkoutDB, userId: string): Promise<void> {
   const previous = (await db.kv.get(KV.userId))?.value
   if (previous === userId) return
-  await db.transaction('rw', [db.kv, ...SYNCED_TABLES.map((n) => db[n])], async () => {
+  await db.transaction('rw', [db.kv, db.mediaBlobs, ...SYNCED_TABLES.map((n) => db[n])], async () => {
     for (const name of SYNCED_TABLES) {
       await db.kv.delete(KV.cursor(name))
-      if (previous) await table(db, name).toCollection().modify({ dirty: 1 } as never)
+      if (previous) await table(db, name).clear()
     }
     if (previous) {
-      // Uploaded blobs belong to the old account's folder.
-      await db.media.toCollection().modify({ storagePath: null } as never)
+      await db.mediaBlobs.clear()
+      await db.kv.delete('seededAt') // the new account gets starter data if it is empty
+      await db.kv.delete(KV.lastSyncedAt)
     }
     await db.kv.put({ key: KV.userId, value: userId })
   })

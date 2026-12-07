@@ -1,8 +1,10 @@
 import { formatDistanceToNow } from 'date-fns'
 import { CloudOff, LogOut, RefreshCw } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Card, Input, Tabs } from '../../ui'
-import { sync, supabaseUrl, useSyncStore, type SyncStatus } from '../../sync'
+import { useEffect, useState } from 'react'
+import { Button, Card, ConfirmDialog } from '../../ui'
+import { sync, useSyncStore, type SyncStatus } from '../../sync'
+import { signOutAndClear } from '../../sync/account'
+import { AuthForm } from './AuthForm'
 
 const STATUS_LABEL: Record<SyncStatus, string> = {
   disabled: 'Sync off',
@@ -42,6 +44,20 @@ function useNow(ms = 30_000) {
 export function AccountSection() {
   const { status, email, lastSyncedAt, pending, error } = useSyncStore()
   useNow()
+  // null = closed; number = unsynced changes that would be lost (0 = none).
+  const [confirm, setConfirm] = useState<number | null>(null)
+  const [leaving, setLeaving] = useState(false)
+
+  async function leave(force: boolean) {
+    setLeaving(true)
+    try {
+      const res = await signOutAndClear({ force })
+      if (res.done) window.location.assign('/')
+      else setConfirm(res.pending)
+    } finally {
+      setLeaving(false)
+    }
+  }
 
   if (status === 'disabled') {
     return (
@@ -68,7 +84,7 @@ export function AccountSection() {
           <h2 className="text-lg font-bold">Account & sync</h2>
           <StatusBadge status={status} />
         </div>
-        <p className="text-muted">Sign in to back up your data and sync it between your phone and computer. Your data on this device stays here either way.</p>
+        <p className="text-muted">Your session ended. Sign in again to resume syncing; changes made meanwhile are kept on this device and uploaded then.</p>
         <AuthForm />
       </Card>
     )
@@ -100,69 +116,24 @@ export function AccountSection() {
         <Button icon={<RefreshCw size={18} className={status === 'syncing' ? 'animate-spin' : undefined} />} onClick={() => void sync.syncNow()} disabled={status === 'syncing' || status === 'offline'}>
           Sync now
         </Button>
-        <Button variant="secondary" icon={<LogOut size={18} />} onClick={() => void sync.signOut()}>
+        <Button variant="secondary" icon={<LogOut size={18} />} onClick={() => setConfirm(0)} disabled={leaving}>
           Sign out
         </Button>
       </div>
-      <p className="text-sm text-muted">Signing out keeps all data on this device.</p>
+      <p className="text-sm text-muted">Signing out removes your data from this device. It stays in your account and comes back when you sign in.</p>
+      <ConfirmDialog
+        open={confirm !== null}
+        title={confirm ? 'Unsynced changes will be lost' : 'Sign out?'}
+        message={
+          confirm
+            ? `${confirm} change${confirm === 1 ? '' : 's'} on this device could not be uploaded. Signing out now deletes ${confirm === 1 ? 'it' : 'them'} for good. Cancel and use "Sync now" once you are online to keep ${confirm === 1 ? 'it' : 'them'}.`
+            : 'Your data is removed from this device. It stays in your account and is downloaded again when you sign in.'
+        }
+        confirmLabel={confirm ? 'Sign out and lose changes' : 'Sign out'}
+        danger
+        onConfirm={() => void leave(confirm !== null && confirm > 0)}
+        onCancel={() => setConfirm(null)}
+      />
     </Card>
-  )
-}
-
-function AuthForm() {
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setMessage(null)
-    if (!email.trim() || !password) return setMessage({ kind: 'error', text: 'Enter your email and password.' })
-    if (mode === 'signup' && password.length < 6) return setMessage({ kind: 'error', text: 'Use a password of at least 6 characters.' })
-    setBusy(true)
-    try {
-      const res = mode === 'signin' ? await sync.signIn(email, password) : await sync.signUp(email, password)
-      if (res.error) setMessage({ kind: 'error', text: res.error })
-      else if (res.needsConfirmation) setMessage({ kind: 'info', text: 'Account created. Open the confirmation link sent to your email, then sign in here.' })
-    } catch (err) {
-      setMessage({ kind: 'error', text: err instanceof Error ? err.message : String(err) })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
-      <Tabs
-        tabs={[
-          { value: 'signin', label: 'Sign in' },
-          { value: 'signup', label: 'Create account' },
-        ]}
-        value={mode}
-        onChange={(v) => {
-          setMode(v)
-          setMessage(null)
-        }}
-      />
-      <Input label="Email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <Input
-        label="Password"
-        type="password"
-        autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
-      {message && (
-        <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind === 'error' ? 'text-danger' : 'text-ok'}>
-          {message.text}
-        </p>
-      )}
-      <Button type="submit" disabled={busy} block>
-        {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
-      </Button>
-      {supabaseUrl && <p className="truncate text-xs text-muted">Server: {new URL(supabaseUrl).host}</p>}
-    </form>
   )
 }
